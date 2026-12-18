@@ -83,7 +83,8 @@ export default {
     const out = new Response(r.body, r);
     securityHeaders(out.headers, url.host);
     const type = out.headers.get("content-type") || "";
-    if (type.startsWith("text/html") || url.pathname === "/sw.js") out.headers.set("Cache-Control", "no-cache");
+    // no-transform: Cloudflare injects nothing (e.g. a zone's Web Analytics beacon) into the pages
+    if (type.startsWith("text/html") || url.pathname === "/sw.js") out.headers.set("Cache-Control", "no-cache, no-transform");
     return out;
   },
 } satisfies ExportedHandler<Env>;
