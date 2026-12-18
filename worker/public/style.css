@@ -115,3 +115,4 @@ dialog .close { float: right; }
 @media (min-width: 761px) { .opp .now { display: none; } }
 .contents { display: contents; }
 dialog .grid.spaced { margin-top: 8px; }
+dialog .grid.spaced-bottom { margin-bottom: 10px; }

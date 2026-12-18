@@ -106,6 +106,10 @@ class Solo {
     this.revealArmed = false;
     this.recorded = false;
     this.restore();
+    const beat = Number(new URLSearchParams(location.search).get("beat"));
+    if (Number.isInteger(beat) && beat > 0 && beat < 100 && this.state.status === "playing") {
+      this.message = [`A friend climbed this in ${beat} step${beat > 1 ? "s" : ""}${beat > this.state.par ? "" : beat === this.state.par ? " (par)" : ""}. Can you beat it?`, "info"];
+    }
     if (this.isTodaysDaily && !this.recorded && playedDailyOn(loadStats(), this.today) && this.state.steps.length === 1) {
       this.replayingDaily = true;
       this.message = ["Already played today, so this one won't count", "info"];
@@ -239,13 +243,22 @@ class Solo {
     return [`Solved in ${steps} steps (par ${par})${note}`, "info"];
   }
 
+  /** This puzzle's link (path is the canonical one) */
+  link() {
+    return location.origin + this.path;
+  }
+
+  /** A result to share: the puzzle, the score, the ladder as which letters matched the goal (no words), a link that challenges */
   shareLine() {
-    const s = this.state, w = this.want, origin = location.origin;
-    const route = `${s.start.toUpperCase()} -> ${s.goal.toUpperCase()}`;
-    const result = s.status === "solved" ? `in ${s.steps.length - 1} steps (par ${s.par})` : "revealed";
-    if (w.kind === "daily") return `letterlift daily #${w.number}: ${route} ${result}\n${origin}/daily/${w.number}`;
-    if (w.kind === "numbered") return `letterlift puzzle ${w.number}: ${route} ${result}\nPlay it: ${origin}/p/${w.number}`;
-    return `letterlift: ${route} ${result}\nPlay it: ${origin}/c/${s.start}/${s.goal}`;
+    const s = this.state, w = this.want;
+    const steps = s.steps.length - 1, h = this.hints;
+    const title = w.kind === "daily" ? `letterlift daily #${w.number}` : w.kind === "numbered" ? `letterlift puzzle ${w.number}` : "letterlift";
+    const result = s.status === "solved"
+      ? `${steps} steps (par ${s.par})${steps < s.par ? " under par!" : steps === s.par ? " ✓" : ""}${h ? `, ${h} hint${h > 1 ? "s" : ""}` : ""}`
+      : "revealed";
+    const grid = s.steps.slice().reverse().map((word) => [...word].map((c, i) => (c === s.goal[i] ? "🟩" : "⬛")).join("")).join("\n");
+    const beat = s.status === "solved" ? `?beat=${steps + h}` : "";
+    return `${title}: ${s.start.toUpperCase()} → ${s.goal.toUpperCase()}\n${result}\n${grid}\n${this.link()}${beat}`;
   }
 
   draw() {
@@ -339,6 +352,7 @@ export function openMenu() {
   const noColor = el("input", { type: "checkbox", checked: settings.noColor, onchange: (e) => { settings.noColor = e.target.checked; ctx.controller?.draw?.(); } });
   openDialog(
     el("h2", {}, "letterlift"),
+    ctx.controller instanceof Solo ? el("div", { class: "grid spaced-bottom" }, el("button", { class: "btn", onclick: () => share(`Try this letterlift puzzle: ${ctx.controller.state.start.toUpperCase()} → ${ctx.controller.state.goal.toUpperCase()} (par ${ctx.controller.state.par})\n${ctx.controller.link()}`) }, "Share this puzzle")) : null,
     el("div", { class: "grid" }, el("button", { class: "btn primary", onclick: () => go("/") }, `Today's daily #${dailyNumber()}`)),
     el("h3", {}, "New puzzle"),
     el("div", { class: "grid" }, seg("length", [[4, "4 letters"], [5, "5 letters"]], p.length), seg("difficulty", [[0, "Easy"], [1, "Medium"], [2, "Hard"]], p.difficulty)),

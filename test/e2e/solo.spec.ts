@@ -75,3 +75,23 @@ test("menu: a new random puzzle, puzzle numbers, no-colour mode", async ({ page 
   await page.keyboard.press("Escape");
   await expect(page.locator(".row.goal .tile").first()).toHaveText(/^<[A-Z]>$/);
 });
+
+test("sharing: a spoiler-free result, and a challenge link", async ({ page, context }) => {
+  await page.goto(`/p/${PUZZLE}`);
+  await expectSubtitle(page, `Puzzle ${PUZZLE}`);
+  for (const w of ROUTE) await enter(page, w);
+  // The share text, as the Share button builds it
+  const text: string = await page.evaluate(async () => {
+    const { ctx } = await import("/app.js");
+    return ctx.controller.shareLine();
+  });
+  expect(text.split("\n")[0]).toBe(`letterlift puzzle ${PUZZLE}: GLOW → CLUE`);
+  expect(text).toContain("6 steps (par 6) ✓");
+  expect(text).toContain("🟩🟩🟩🟩\n⬛🟩🟩🟩\n⬛🟩⬛🟩");
+  expect(text).not.toMatch(/FLOW|FLEW|GLEE/);
+  expect(text.trim().split("\n").pop()).toMatch(new RegExp(`/p/${PUZZLE}\\?beat=6$`));
+  // The challenge, opened by a friend
+  const friend = await context.browser()!.newPage();
+  await friend.goto(`/p/${PUZZLE}?beat=6`);
+  await expect(friend.locator(".msg")).toHaveText("A friend climbed this in 6 steps (par). Can you beat it?");
+});
