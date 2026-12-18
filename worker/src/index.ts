@@ -16,7 +16,7 @@ export function securityHeaders(h: Headers, host: string) {
   h.set("Referrer-Policy", "no-referrer");
   h.set("Cross-Origin-Opener-Policy", "same-origin");
   h.set("Cross-Origin-Resource-Policy", "same-origin");
-  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
+  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=(), screen-wake-lock=(self)");
   h.set("Strict-Transport-Security", "max-age=31536000");
   h.delete("Set-Cookie");
 }

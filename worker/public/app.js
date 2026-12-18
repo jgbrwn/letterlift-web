@@ -11,6 +11,7 @@ import {
 } from "./engine.js";
 import { el, drawBoard, drawTitle, keyboard, physicalKey, shake, share, toast, settings, applyColorMode } from "./ui.js";
 import { loadStats, saveStats, record, playedDailyOn, lines as statLines } from "./stats.js";
+import { awake, startAwake } from "./awake.js";
 
 const view = document.getElementById("view");
 const dialog = document.getElementById("dialog");
@@ -68,6 +69,7 @@ function parsePath(path) {
 async function route() {
   ctx.controller?.stop?.();
   ctx.controller = null;
+  awake.hold(false);
   dialog.open && dialog.close();
   const want = parsePath(location.pathname);
   if (!want) return go("/", true);
@@ -295,6 +297,52 @@ class Solo {
   }
 }
 
+// Installing as an app. Only offered in the menu: the browser's own
+// prompt where there is one (kept from popping up by itself), otherwise how
+// to do it (iPhone and iPad have no prompt: Share → Add to Home Screen).
+let installPrompt = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+addEventListener("appinstalled", () => {
+  installPrompt = null;
+  toast("Installed");
+});
+
+function installed() {
+  return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
+/** "prompt", "ios", "other" (a phone or tablet: the browser's menu), or null (installed, or nothing to offer) */
+function installMode() {
+  if (installed()) return null;
+  if (installPrompt) return "prompt";
+  if (isIOS()) return "ios";
+  if (matchMedia("(pointer: coarse)").matches) return "other";
+  return null;
+}
+
+async function install() {
+  const mode = installMode();
+  if (mode === "prompt") {
+    dialog.close();
+    const e = installPrompt;
+    installPrompt = null;
+    await e.prompt();
+    return;
+  }
+  openDialog(
+    el("h2", {}, "Install letterlift"),
+    mode === "ios"
+      ? el("p", {}, "In Safari, tap the Share button (the square with an arrow), then ", el("b", {}, "Add to Home Screen"), ".")
+      : el("p", {}, "Open your browser's menu and choose ", el("b", {}, "Install app"), " or ", el("b", {}, "Add to Home screen"), "."),
+    el("p", { class: "small" }, "It opens full screen like an app, and solo puzzles work offline. Races need the internet."),
+  );
+}
+
 // Dialogs
 function openDialog(...children) {
   dialogBody.replaceChildren(el("button", { class: "icon-btn close", "aria-label": "Close", onclick: () => dialog.close() }, "✕"), ...children);
@@ -368,6 +416,8 @@ export function openMenu() {
     el("div", { class: "grid" }, code, el("button", { class: "btn", onclick: join }, "Join")),
     el("h3", {}, "Settings"),
     el("label", {}, noColor, " No colour (", el("code", {}, "<X>"), " goal, ", el("code", {}, "[X]"), " match)"),
+    "wakeLock" in navigator ? el("div", {}, el("label", {}, el("input", { type: "checkbox", checked: awake.enabled, onchange: (e) => { awake.enabled = e.target.checked; } }), " Keep the screen on while playing")) : null,
+    installMode() ? el("div", { class: "grid spaced" }, el("button", { class: "btn", onclick: install }, "Install app")) : null,
     el("h3", {}, ""),
     el("div", { class: "grid" }, el("button", { class: "btn", onclick: openHelp }, "How to play"), el("button", { class: "btn", onclick: openAbout }, "About")),
   );
@@ -413,6 +463,7 @@ function openAbout() {
 // Start
 async function main() {
   applyColorMode();
+  startAwake();
   drawTitle();
   document.getElementById("menu-btn").addEventListener("click", openMenu);
   document.getElementById("stats-btn").addEventListener("click", openStats);

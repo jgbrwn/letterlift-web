@@ -10,6 +10,7 @@
 import { stepErrorText, difficultyName } from "./engine.js";
 import { el, drawBoard, keyboard, physicalKey, shake, share, tile, wordRow } from "./ui.js";
 import { ctx, go, prefs, setPrefs, openMenu } from "./app.js";
+import { awake } from "./awake.js";
 
 const ROOMS = "letterlift.rooms"; // code → {token, phase, t}
 
@@ -75,6 +76,7 @@ class Race {
 
   stop() {
     this.stopped = true;
+    awake.hold(false);
     clearInterval(this.ticker);
     clearInterval(this.pinger);
     clearTimeout(this.retry);
@@ -141,6 +143,7 @@ class Race {
       this.room = m;
       this.offset = m.now - Date.now();
       remember(this.code, { phase: m.phase });
+      awake.hold(m.phase !== "done");
       this.sync();
     } else if (m.t === "rejected") {
       this.message = [stepErrorText(m.error, m.word || "", this.current()), "error"];

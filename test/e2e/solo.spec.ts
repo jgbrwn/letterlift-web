@@ -71,7 +71,7 @@ test("menu: a new random puzzle, puzzle numbers, no-colour mode", async ({ page 
   await expectSubtitle(page, /Hard \| par \d+/);
   await expect(page.locator(".row.goal .tile")).toHaveCount(5);
   await page.getByRole("button", { name: "Menu" }).click();
-  await page.locator("dialog input[type=checkbox]").check();
+  await page.locator("dialog label", { hasText: "No colour" }).locator("input").check();
   await page.keyboard.press("Escape");
   await expect(page.locator(".row.goal .tile").first()).toHaveText(/^<[A-Z]>$/);
 });
@@ -94,4 +94,50 @@ test("sharing: a spoiler-free result, and a challenge link", async ({ page, cont
   const friend = await context.browser()!.newPage();
   await friend.goto(`/p/${PUZZLE}?beat=6`);
   await expect(friend.locator(".msg")).toHaveText("A friend climbed this in 6 steps (par). Can you beat it?");
+});
+
+test("install: subtle, in the menu, with the right steps for the device", async ({ page }, info) => {
+  await page.goto("/");
+  await expectSubtitle(page, /Daily/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  const button = page.locator("dialog").getByRole("button", { name: "Install app" });
+  if (info.project.name === "desktop" || info.project.name === "safari") {
+    await expect(button).toHaveCount(0); // a computer: the browser's own install button, if any
+    return;
+  }
+  await button.click();
+  await expect(page.locator("dialog h2")).toHaveText("Install letterlift");
+  await expect(page.locator("dialog")).toContainText(info.project.name === "iphone" ? "Add to Home Screen" : "Install app");
+});
+
+test("keeps the screen on while in front, and lets go when hidden", async ({ page }) => {
+  // Record the page's wake lock requests and releases
+  await page.addInitScript(() => {
+    const log: string[] = ((window as any).__wake = []);
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: async () => {
+          log.push("request");
+          const t = new EventTarget() as any;
+          t.release = async () => { log.push("release"); t.dispatchEvent(new Event("release")); };
+          return t;
+        },
+      },
+    });
+  });
+  await page.goto(`/p/${PUZZLE}`);
+  await expectSubtitle(page, `Puzzle ${PUZZLE}`);
+  await expect.poll(() => page.evaluate(() => (window as any).__wake.join())).toBe("request");
+  // Hidden (another app, the screen locked): released
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__wake.join())).toBe("request,release");
+  // Back in front: taken again
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__wake.join())).toBe("request,release,request");
 });

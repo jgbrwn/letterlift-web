@@ -1,7 +1,7 @@
 // Works offline once visited: network first for the site's own files, the
 // last copy when there's no network. Races (/api/) always need the network.
-const CACHE = "letterlift-v1";
-const SHELL = ["/", "/index.html", "/app.js", "/ui.js", "/stats.js", "/engine.js", "/race.js", "/style.css", "/letterlift.wasm", "/icon.svg", "/manifest.webmanifest"];
+const CACHE = "letterlift-v2";
+const SHELL = ["/", "/index.html", "/app.js", "/ui.js", "/stats.js", "/engine.js", "/race.js", "/awake.js", "/style.css", "/letterlift.wasm", "/icon.svg", "/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
