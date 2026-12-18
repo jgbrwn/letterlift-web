@@ -18,6 +18,22 @@ the same as in the terminal: `letterlift --puzzle 9930011` and `/p/9930011` are 
                                                   checking every step with the same letterlift.wasm
 ```
 
+| | | |
+| :---: | :---: | :---: |
+| ![Climbing GLOW to CLUE on a phone](docs/img/phone.png) | ![A race: your ladder, and your opponent's as only the letters that match](docs/img/race-phone.png) | ![A race room](docs/img/lobby.png) |
+| Puzzle 9930011 on a phone | A race (opponent on top) | A race room |
+
+![A race on a computer: your ladder, your opponent's beside it](docs/img/race.png)
+
+![After a race: both ladders and a shortest route](docs/img/results.png)
+
+<details><summary>More: solved at par, no-colour mode</summary>
+
+![Solved at par](docs/img/solved.png)
+![No-colour mode](docs/img/no-colour.png)
+
+</details>
+
 ## Play
 
 - **Daily puzzle** at `/` (4 letters, medium, the same for everyone by local date; `/daily/<n>` for older ones),

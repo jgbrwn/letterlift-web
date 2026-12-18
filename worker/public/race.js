@@ -366,7 +366,7 @@ class Race {
     const head = winner == null ? "No winner" : winner === this.slot ? "You win!" : `${r.players[winner].name} wins`;
     const col = (p, i) => {
       const words = [r.puzzle.start, ...(p.steps || [])];
-      const rows = words.slice().reverse().map((w, k) => wordRow(w, r.puzzle.goal, { label: k === words.length - 1 ? "start" : null }));
+      const rows = words.slice().reverse().map((w) => wordRow(w, r.puzzle.goal));
       const what = p.status === "solved" ? `${p.count} steps${p.hints ? ` + ${p.hints} hints` : ""}, ${fmt(p.ms)}` : "gave up";
       return el("div", { class: "col" }, el("h3", {}, `${i === winner ? "🏆 " : ""}${p.name}${i === this.slot ? " (you)" : ""}`), el("div", { class: "keys-hint" }, what), rows);
     };
@@ -382,7 +382,7 @@ class Race {
       el("div", { class: "actions" },
         el("button", { class: "btn go", disabled: me.rematch, onclick: () => this.send({ t: "rematch" }) }, me.rematch ? `Waiting for ${opp?.name || "opponent"}…` : opp?.rematch ? "Rematch (they're in!)" : "Rematch"),
         el("button", { class: "btn primary", onclick: () => share(shareText) }, "Share"),
-        el("button", { class: "btn", onclick: () => go("/") }, "Solo")),
+        el("button", { class: "btn", onclick: () => go("/") }, "Play solo")),
     ));
   }
 }
