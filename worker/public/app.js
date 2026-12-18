@@ -18,6 +18,20 @@ const dialog = document.getElementById("dialog");
 const dialogBody = document.getElementById("dialog-body");
 const SAVES = "letterlift.games"; // path → {steps, status, hints, recorded, t}, the latest 40
 
+const LAST = "letterlift.last"; // {path, t}: the last puzzle or race opened, for the next launch
+
+export function rememberScreen(path) {
+  localStorage.setItem(LAST, JSON.stringify({ path, t: Date.now() }));
+}
+function lastScreen() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST) || "null");
+    return v && typeof v.path === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadSaves() {
   try {
     const v = JSON.parse(localStorage.getItem(SAVES) || "{}");
@@ -108,6 +122,7 @@ class Solo {
     this.revealArmed = false;
     this.recorded = false;
     this.restore();
+    rememberScreen(this.path);
     const beat = Number(new URLSearchParams(location.search).get("beat"));
     if (Number.isInteger(beat) && beat > 0 && beat < 100 && this.state.status === "playing") {
       this.message = [`A friend climbed this in ${beat} step${beat > 1 ? "s" : ""}${beat > this.state.par ? "" : beat === this.state.par ? " (par)" : ""}. Can you beat it?`, "info"];
@@ -147,6 +162,7 @@ class Solo {
     if (!saved || !Array.isArray(saved.steps)) return;
     for (const w of saved.steps.slice(1)) if (!this.game.step(w).ok) break;
     this.extraHints = saved.hints | 0;
+    if (typeof saved.input === "string" && /^[a-z]{0,5}$/.test(saved.input)) this.input = saved.input;
     if (saved.status === "revealed") this.game.reveal();
     this.recorded = !!saved.recorded;
     this._state = null;
@@ -155,7 +171,7 @@ class Solo {
   save() {
     const s = this.state;
     const saves = loadSaves();
-    saves[this.path] = { steps: s.steps, status: s.status, hints: this.hints, recorded: this.recorded, t: Date.now() };
+    saves[this.path] = { steps: s.steps, status: s.status, hints: this.hints, recorded: this.recorded, input: this.input, t: Date.now() };
     const keep = Object.entries(saves).sort((a, b) => b[1].t - a[1].t).slice(0, 40);
     localStorage.setItem(SAVES, JSON.stringify(Object.fromEntries(keep)));
   }
@@ -183,8 +199,12 @@ class Solo {
     this.message = null;
     if (/^[a-z]$/.test(k)) {
       if (this.input.length < s.length) this.input += k;
+      this.save();
     } else if (k === "back") {
-      if (this.input) this.input = this.input.slice(0, -1);
+      if (this.input) {
+        this.input = this.input.slice(0, -1);
+        this.save();
+      }
       else if (this.game.undo()) {
         this.message = ["Took back a step", "info"];
         this.changed();
@@ -345,7 +365,8 @@ async function install() {
 
 // Dialogs
 function openDialog(...children) {
-  dialogBody.replaceChildren(el("button", { class: "icon-btn close", "aria-label": "Close", onclick: () => dialog.close() }, "✕"), ...children);
+  // Items left out (null, false) are skipped, as el() does: the DOM would show them as text
+  dialogBody.replaceChildren(el("button", { class: "icon-btn close", "aria-label": "Close", onclick: () => dialog.close() }, "✕"), ...children.filter((c) => c != null && c !== false));
   if (!dialog.open) dialog.showModal();
 }
 
@@ -476,15 +497,21 @@ async function main() {
     return;
   }
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
-  // Opening the site (or the installed app) at / goes back to the game left
-  // last: a puzzle in progress, or a race from the last half hour
+  // Opening the site (or the installed app) at / goes back to the screen
+  // left last, finished or not: a puzzle, or a race from the last half hour
+  // that isn't over. After a daily, today's daily (a new day, a new one).
   if (location.pathname === "/") {
-    const saves = Object.entries(loadSaves()).sort((a, b) => b[1].t - a[1].t);
-    const [path, last] = saves[0] || [];
-    const { lastRace } = await import("./race.js");
-    const race = lastRace(30 * 60_000);
-    if (race && (!last || race.t > last.t)) return go(`/r/${race.code}`, true);
-    if (last && last.status === "playing" && path !== `/daily/${dailyNumber()}`) return go(path, true);
+    const last = lastScreen();
+    if (last?.path.startsWith("/r/")) {
+      const { lastRace } = await import("./race.js");
+      const race = lastRace(30 * 60_000);
+      if (race && `/r/${race.code}` === last.path) return go(last.path, true);
+      // The race is over: the latest solo puzzle instead
+      const [path] = Object.entries(loadSaves()).sort((a, b) => b[1].t - a[1].t)[0] || [];
+      if (path && !path.startsWith("/daily/")) return go(path, true);
+    } else if (last && !last.path.startsWith("/daily/") && parsePath(last.path)) {
+      return go(last.path, true);
+    }
   }
   route();
 }

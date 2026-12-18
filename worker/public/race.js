@@ -9,7 +9,7 @@
 
 import { stepErrorText, difficultyName } from "./engine.js";
 import { el, drawBoard, keyboard, physicalKey, shake, share, tile, wordRow } from "./ui.js";
-import { ctx, go, prefs, setPrefs, openMenu } from "./app.js";
+import { ctx, go, prefs, setPrefs, openMenu, rememberScreen } from "./app.js";
 import { awake } from "./awake.js";
 
 const ROOMS = "letterlift.rooms"; // code → {token, phase, t}
@@ -44,6 +44,7 @@ class Race {
   constructor(view, code) {
     this.view = view;
     this.code = code;
+    rememberScreen(`/r/${code}`);
     this.room = null;
     this.slot = null;
     this.offset = 0;

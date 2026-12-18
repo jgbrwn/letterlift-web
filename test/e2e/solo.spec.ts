@@ -141,3 +141,54 @@ test("keeps the screen on while in front, and lets go when hidden", async ({ pag
   });
   await expect.poll(() => page.evaluate(() => (window as any).__wake.join())).toBe("request,release,request");
 });
+
+test("dialogs never show stray null/undefined (items left out of the menu)", async ({ page }) => {
+  const open = async (how: () => Promise<void>) => {
+    await how();
+    await expect(page.locator("dialog")).toBeVisible();
+    expect(await page.locator("dialog").innerText()).not.toMatch(/\bnull\b|\bundefined\b|\[object /);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog")).toBeHidden();
+  };
+  const menu = () => page.getByRole("button", { name: "Menu" }).click();
+  for (const path of ["/", "/c/cold/warm"]) {
+    await page.goto(path);
+    await expectSubtitle(page, /par/);
+    await open(menu);
+    await open(async () => { await menu(); await page.locator("dialog").getByRole("button", { name: "How to play" }).click(); });
+    await open(async () => { await menu(); await page.locator("dialog").getByRole("button", { name: "About" }).click(); });
+    await open(() => page.getByRole("button", { name: "Statistics" }).click());
+  }
+  // In a race room (no "Share this puzzle")
+  const r = await page.evaluate(async () => (await fetch("/api/rooms", { method: "POST", body: JSON.stringify({ length: 4, difficulty: 1 }) })).json());
+  await page.goto(`/r/${r.code}`);
+  await expect(page.locator(".lobby .code")).toHaveText(r.code);
+  await open(menu);
+});
+
+test("opening the app again: the puzzle left last, even untouched or finished; after a daily, today's", async ({ page }) => {
+  // The daily, finished; then a new puzzle, only opened, two letters typed
+  await page.goto("/c/cold/warm");
+  await expectSubtitle(page, "Your puzzle");
+  for (const w of ["cord", "word", "ward", "warm"]) await enter(page, w);
+  await page.goto(`/p/${PUZZLE}`);
+  await expectSubtitle(page, `Puzzle ${PUZZLE}`);
+  await press(page, "back"); // nothing to take back: no step yet
+  if ((page.viewportSize()?.width ?? 1000) < 700) for (const c of "fl") await page.locator(`.kbd button[data-key="${c}"]`).click();
+  else await page.keyboard.type("fl");
+  // Close and open again (a new launch at /)
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp(`/p/${PUZZLE}$`));
+  await expect(page.locator(".row.input")).toHaveAttribute("aria-label", "typing FL");
+  // A finished puzzle is still where you come back to
+  await page.goto("/c/cold/warm");
+  await expect(page.locator(".msg")).toContainText("Solved in 4 steps");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/c\/cold\/warm$/);
+  // After a daily: today's
+  await page.goto("/daily/1");
+  await expectSubtitle(page, "Daily #1");
+  await page.goto("/");
+  await expectSubtitle(page, /Daily #\d+/);
+  await expect(page).toHaveURL(/\/$/);
+});

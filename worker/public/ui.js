@@ -108,7 +108,8 @@ export function keyboard(onKey, { tools = ["?", "!"], toolLabels = {} } = {}) {
 /** Physical keys, as upstream's: letters, Enter, Backspace/Delete, ?, !, Esc */
 export function physicalKey(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
-  if (e.target.closest?.("input, select, textarea, dialog")) return null;
+  // Not while typing in a field or a dialog is open (Esc closes the dialog)
+  if (e.target.closest?.("input, select, textarea, dialog") || document.querySelector("dialog[open]")) return null;
   if (e.key === "Enter") return "enter";
   if (e.key === "Backspace" || e.key === "Delete") return "back";
   if (e.key === "Escape") return "esc";
