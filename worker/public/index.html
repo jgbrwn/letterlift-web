@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>letterlift</title>
+<meta name="description" content="A free word-ladder puzzle: change one letter at a time to reach the goal. Daily puzzle, shareable puzzles, and races against a friend.">
+<meta name="theme-color" content="#1e2029">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button class="icon-btn" id="menu-btn" aria-label="Menu" title="Menu (Esc)">☰</button>
+    <h1 class="title" aria-label="letterlift"></h1>
+    <button class="icon-btn" id="stats-btn" aria-label="Statistics" title="Statistics">▥</button>
+  </header>
+  <main id="view"><p class="loading">Loading…</p></main>
+</div>
+<dialog id="dialog"><div id="dialog-body"></div></dialog>
+<noscript><p class="noscript">letterlift needs JavaScript (and WebAssembly) to run.</p></noscript>
+</body>
+</html>

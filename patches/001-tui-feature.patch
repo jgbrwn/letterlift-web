@@ -1,0 +1,130 @@
+From 806ebe6cbd3c40ef217331b7f9d24d018b4a4876 Mon Sep 17 00:00:00 2001
+From: jgbrwn <11037782+jgbrwn@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 00:48:11 +0000
+Subject: [PATCH] Put the terminal UI behind a default "tui" feature
+
+Without it the crate is only the puzzle engine (word lists, puzzles and
+the rules), with chrono as its one dependency, so it also builds for
+WebAssembly (wasm32-unknown-unknown): the same puzzle numbers and daily
+puzzles in a browser. The binary requires the feature; default builds
+are unchanged.
+---
+ .github/workflows/ci.yml |  2 ++
+ Cargo.toml               | 23 +++++++++++++++++------
+ src/daily.rs             |  5 +++--
+ src/ladder.rs            |  5 ++---
+ src/lib.rs               |  3 +++
+ 5 files changed, 27 insertions(+), 11 deletions(-)
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b05e20f..9e9aa92 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -24,3 +24,5 @@ jobs:
+       - run: cargo fmt --check
+       - run: cargo clippy --all-targets --locked -- -D warnings
+       - run: cargo test --locked
++      - run: cargo clippy --all-targets --locked --no-default-features -- -D warnings
++      - run: cargo test --locked --no-default-features
+diff --git a/Cargo.toml b/Cargo.toml
+index 2843eba..8f638b0 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -12,18 +12,29 @@ keywords = ["game", "word", "puzzle", "terminal", "tui"]
+ categories = ["games", "command-line-utilities"]
+ exclude = ["img/", ".github/", "scripts/"]
+ 
++[features]
++default = ["tui"]
++# The terminal game. Without it the crate is only the puzzle engine (word
++# lists, puzzles, rules), which also builds for WebAssembly
++tui = ["dep:clap", "dep:crossterm", "dep:dirs", "dep:serde", "dep:serde_json", "chrono/clock"]
++
+ [dependencies]
+-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+-clap = { version = "4.5", features = ["derive"] }
+-crossterm = "0.28"
+-dirs = "5.0"
+-serde = { version = "1.0", features = ["derive"] }
+-serde_json = "1.0"
++chrono = { version = "0.4", default-features = false, features = ["std"] }
++clap = { version = "4.5", features = ["derive"], optional = true }
++crossterm = { version = "0.28", optional = true }
++dirs = { version = "5.0", optional = true }
++serde = { version = "1.0", features = ["derive"], optional = true }
++serde_json = { version = "1.0", optional = true }
+ 
+ [lib]
+ name = "letterlift"
+ path = "src/lib.rs"
+ 
++[[bin]]
++name = "letterlift"
++path = "src/main.rs"
++required-features = ["tui"]
++
+ [profile.release]
+ lto = true
+ codegen-units = 1
+diff --git a/src/daily.rs b/src/daily.rs
+index b4e5ea9..228750b 100644
+--- a/src/daily.rs
++++ b/src/daily.rs
+@@ -1,7 +1,7 @@
+ // The daily puzzle: picked from the local date, so everyone gets the same
+ // puzzle each day without needing an internet connection
+ 
+-use chrono::{Days, Local, NaiveDate};
++use chrono::{Days, NaiveDate};
+ 
+ use super::ladder::Difficulty;
+ 
+@@ -13,8 +13,9 @@ fn first_day() -> NaiveDate {
+     NaiveDate::from_ymd_opt(2026, 10, 31).unwrap()
+ }
+ 
++#[cfg(feature = "tui")]
+ pub fn today() -> NaiveDate {
+-    Local::now().date_naive()
++    chrono::Local::now().date_naive()
+ }
+ 
+ pub fn yesterday(date: NaiveDate) -> NaiveDate {
+diff --git a/src/ladder.rs b/src/ladder.rs
+index 6ef03eb..aef66f0 100644
+--- a/src/ladder.rs
++++ b/src/ladder.rs
+@@ -1,11 +1,10 @@
+ // Puzzle generation and the rules of play
+ 
+-use clap::ValueEnum;
+-
+ use super::rng::Rng;
+ use super::words::{one_letter_apart, Dictionary, UNREACHABLE};
+ 
+-#[derive(Copy, Clone, PartialEq, Eq, Debug, ValueEnum)]
++#[derive(Copy, Clone, PartialEq, Eq, Debug)]
++#[cfg_attr(feature = "tui", derive(clap::ValueEnum))]
+ pub enum Difficulty {
+     Easy,
+     Medium,
+diff --git a/src/lib.rs b/src/lib.rs
+index e32d755..fb7b994 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,9 +1,12 @@
+ // Library exports for testing and reuse
+ 
++#[cfg(feature = "tui")]
+ pub mod config;
+ pub mod daily;
+ pub mod ladder;
+ pub mod rng;
++#[cfg(feature = "tui")]
+ pub mod stats;
++#[cfg(feature = "tui")]
+ pub mod ui;
+ pub mod words;
+-- 
+2.43.0
+

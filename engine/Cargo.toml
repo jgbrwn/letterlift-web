@@ -1,0 +1,21 @@
+[package]
+name = "letterlift-engine"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "letterlift's puzzle engine as WebAssembly, for the browser and the Worker"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Upstream at the pinned tag with patches/ applied (scripts/fetch-upstream.sh)
+letterlift = { path = "../build/upstream", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

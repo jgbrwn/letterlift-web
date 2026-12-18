@@ -1,0 +1,4 @@
+# The upstream letterlift release this site builds (scripts/fetch-upstream.sh
+# checks the tag still names this commit). Bumped by .github/workflows/upstream.yml.
+tag=v0.1.1
+commit=dec74e0bdaca69217b5ace52dcca5452f150eba5

@@ -1,0 +1,10 @@
+node_modules/
+build/
+target/
+.wrangler/
+test-results/
+playwright-report/
+.dev.vars
+*.local.*
+worker/public/letterlift.wasm
+worker/public/SCOWL-Copyright.txt

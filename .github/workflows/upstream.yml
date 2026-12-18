@@ -1,0 +1,36 @@
+# Watches upstream letterlift's releases: a new one gets a pull request that
+# pins it (upstream.lock), after it builds with patches/ and its tests pass.
+# Installs deploy from the pin.
+name: upstream
+on:
+  schedule: [{ cron: "41 */6 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write, pull-requests: write }
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Latest release
+        id: latest
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag=$(gh api repos/pravin/letterlift/releases/latest -q .tag_name)
+          pinned=$(sed -n 's/^tag=//p' upstream.lock)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          [ "$tag" != "$pinned" ] && echo "new=1" >> "$GITHUB_OUTPUT" || true
+      - name: Check and pin
+        if: steps.latest.outputs.new == '1'
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.latest.outputs.tag }}" }
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "odd tag"; exit 1 ;; esac
+          branch="upstream-$TAG"
+          git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null && exit 0
+          sh scripts/fetch-upstream.sh "$TAG"
+          commit=$(git -C build/upstream rev-parse HEAD)
+          (cd build/upstream && cargo test --locked --no-default-features)
+          sed -i "s/^tag=.*/tag=$TAG/; s/^commit=.*/commit=$commit/" upstream.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch" && git commit -qam "Upstream letterlift $TAG" && git push -q origin "$branch"
+          gh pr create --title "Upstream letterlift $TAG" --body "Release notes: https://github.com/pravin/letterlift/releases/tag/$TAG (commit $commit). Puzzles can change if upstream changed its word lists: CI's parity check compares against the new release." --base main --head "$branch"

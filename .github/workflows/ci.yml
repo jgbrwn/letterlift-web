@@ -1,0 +1,35 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "23 6 * * *" }]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Engine (upstream at the pin, with patches)
+        run: rustup target add wasm32-unknown-unknown && sh scripts/build.sh
+      - name: Engine tests
+        run: cd engine && cargo test --locked
+      - name: The wasm gives upstream's exact puzzles
+        run: sh scripts/check-parity.sh
+      - name: Worker
+        run: cd worker && npm ci && npx tsc && npx vitest run
+      - name: Shell scripts
+        run: shellcheck -S warning scripts/*.sh
+      - name: End to end (wrangler dev)
+        run: |
+          (cd worker && npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/dev.log 2>&1 &)
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          cd test && npm ci && npx playwright install --with-deps chromium webkit >/dev/null && npx playwright test
+  upstream-main:
+    # Do the patches still apply to upstream's latest code? (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh scripts/fetch-upstream.sh main && cd build/upstream && cargo test --locked --no-default-features
